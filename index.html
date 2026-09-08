@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TagTinker ADV</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'><rect x='3' y='3' width='18' height='18' rx='2'/><path d='M7 7h10M7 12h10M7 17h6'/></svg>">
+  <style>
+    :root {
+      --bg: #000000;
+      --card-bg: #080808;
+      --card-border: #1f1f1f;
+      --card-hover: #141414;
+      --text: #ffffff;
+      --text-muted: #888888;
+      --text-dim: #444444;
+      --accent: #ffffff;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+      --border-radius: 4px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      background-color: var(--bg);
+      border-bottom: 1px solid var(--card-border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      padding: 0 16px;
+    }
+
+    .top-bar {
+      height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1200px;
+      margin: 0 auto;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: var(--text);
+    }
+
+    .logo-text {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .badge-adv {
+      background: #ffffff;
+      color: #000000;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      border-radius: 2px;
+      letter-spacing: 0.05em;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-family: monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      border: 1px solid var(--card-border);
+      padding: 3px 8px;
+      border-radius: 9999px;
+      background: #0a0a0a;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+    }
+
+    .status-dot.busy {
+      background: var(--accent-amber);
+      animation: pulse 1s infinite;
+    }
+
+    .status-dot.error {
+      background: var(--accent-red);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .active-tag-select {
+      background: #000000;
+      color: #ffffff;
+      border: 1px solid var(--card-border);
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: var(--border-radius);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .active-tag-select:hover {
+      border-color: #333333;
+    }
+
+    nav.nav-tabs {
+      display: flex;
+      max-width: 1200px;
+      margin: 0 auto;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--card-border);
+      scrollbar-width: none;
+    }
+
+    nav.nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 12px 18px;
+      cursor: pointer;
+      position: relative;
+      white-space: nowrap;
+      transition: color 0.15s ease;
+    }
+
+    .tab-btn:hover, .tab-btn.active {
+      color: #ffffff;
+    }
+
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #ffffff;
+    }
+
+    main {
+      flex: 1;
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px 16px;
+    }
+
+    .view-panel {
+      display: none;
+    }
+
+    .view-panel.active {
+      display: block;
+    }
+
+    .grid-2col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 860px) {
+      .grid-2col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--border-radius);
+      padding: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .card-subtitle {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: monospace;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .input-text, .input-select {
+      width: 100%;
+      background: #000000;
+      border: 1px solid var(--card-border);
+      color: #ffffff;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-family: inherit;
+      border-radius: var(--border-radius);
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .input-text:focus, .input-select:focus {
+      border-color: #ffffff;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border: 1px solid var(--card-border);
+      background: #000000;
+      border-radius: 2px;
+      cursor: pointer;
+      display: grid;
+      place-content: center;
+    }
+
+    .checkbox-label input[type="checkbox"]:checked {
+      background: #ffffff;
+      border-color: #ffffff;
+    }
+
+    .checkbox-label input[type="checkbox"]:checked::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      background: #000000;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border-radius: var(--border-radius);
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: #d4d4d8;
+      border-color: #d4d4d8;
+    }
+
+    .btn-primary:disabled {
+      background: #333333;
+      border-color: #333333;
+      color: #888888;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #000000;
+      color: #ffffff;
+      border-color: var(--card-border);
+    }
+
+    .btn-secondary:hover {
+      background: #141414;
+      border-color: #333333;
+    }
+
+    .btn-danger {
+      background: #000000;
+      color: var(--accent-red);
+      border-color: #3f1515;
+    }
+
+    .btn-danger:hover {
+      background: #1c0909;
+      border-color: var(--accent-red);
+    }
+
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+
+    .btn-full {
+      width: 100%;
+    }
+
+    .plugin-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      margin-bottom: 16px;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .plugin-pill {
+      background: #000000;
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      padding: 6px 12px;
+      border-radius: var(--border-radius);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .plugin-pill:hover {
+      border-color: #333333;
+      color: #ffffff;
+    }
+
+    .plugin-pill.active {
+      background: #141414;
+      border-color: #ffffff;
+      color: #ffffff;
+    }
+
+    .preview-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #040404;
+      border: 1px solid var(--card-border);
+      border-radius: var(--border-radius);
+      padding: 20px;
+      min-height: 240px;
+      position: relative;
+    }
+
+    .esl-frame {
+      border: 4px solid #1c1c1e;
+      box-shadow: 0 0 0 1px #333333;
+      background: #ffffff;
+      display: inline-block;
+      position: relative;
+      margin: auto;
+    }
+
+    .esl-canvas {
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .preview-specs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 14px;
+      justify-content: center;
+    }
+
+    .spec-item {
+      background: #0c0c0c;
+      border: 1px solid var(--card-border);
+      padding: 3px 8px;
+      border-radius: 2px;
+    }
+
+    .spec-val {
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .transmit-hud {
+      margin-top: 16px;
+      background: #000000;
+      border: 1px solid var(--card-border);
+      padding: 12px;
+      border-radius: var(--border-radius);
+      display: none;
+    }
+
+    .transmit-hud.active {
+      display: block;
+    }
+
+    .progress-bar-bg {
+      height: 6px;
+      background: #1f1f1f;
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: #ffffff;
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .hud-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-family: monospace;
+    }
+
+    .scanner-box {
+      position: relative;
+      background: #000000;
+      border: 1px solid var(--card-border);
+      border-radius: var(--border-radius);
+      overflow: hidden;
+      min-height: 280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #scanner-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .viewfinder-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .reticle {
+      width: 240px;
+      height: 140px;
+      position: relative;
+      border: 1px dashed rgba(255, 255, 255, 0.3);
+    }
+
+    .reticle::before, .reticle::after,
+    .reticle-corner-bl, .reticle-corner-br {
+      content: "";
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: #ffffff;
+      border-style: solid;
+      pointer-events: none;
+    }
+
+    .reticle::before { top: 0; left: 0; border-width: 3px 0 0 3px; }
+    .reticle::after { top: 0; right: 0; border-width: 3px 3px 0 0; }
+    .reticle-corner-bl { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+    .reticle-corner-br { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+
+    .scan-laser {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 8px #ffffff;
+      animation: scanLaser 2s infinite ease-in-out;
+    }
+
+    @keyframes scanLaser {
+      0%, 100% { top: 0%; }
+      50% { top: 100%; }
+    }
+
+    .scanner-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .tag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: 16px;
+    }
+
+    .tag-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: var(--border-radius);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+    }
+
+    .tag-card:hover {
+      border-color: #333333;
+    }
+
+    .tag-card.active-target {
+      border-color: #ffffff;
+    }
+
+    .tag-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .tag-name-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px dashed #333333;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      padding: 2px 0;
+      outline: none;
+      width: 100%;
+    }
+
+    .tag-name-input:focus {
+      border-bottom: 1px solid #ffffff;
+    }
+
+    .tag-meta-list {
+      font-family: monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .tag-meta-list b {
+      color: #ffffff;
+    }
+
+    .tag-actions {
+      display: flex;
+      gap: 6px;
+      border-top: 1px solid var(--card-border);
+      padding-top: 10px;
+    }
+
+    .banner {
+      background: #0d0d0d;
+      border: 1px solid var(--card-border);
+      padding: 10px 14px;
+      border-radius: var(--border-radius);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+
+    footer {
+      border-top: 1px solid var(--card-border);
+      padding: 16px;
+      font-size: 11px;
+      font-family: monospace;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    footer a {
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    footer a:hover {
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-bar">
+      <a href="#" class="brand">
+        <span class="logo-text">TAGTINKER</span>
+        <span class="badge-adv">ADV</span>
+      </a>
+
+      <div class="header-right">
+        <button class="btn btn-secondary btn-sm" id="btn-connect-ble" title="Connect via Web Bluetooth">
+          <span style="color:#3b82f6;">●</span> BLE CONNECT
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-connect-usb" title="Connect via USB Web Serial">
+          USB
+        </button>
+
+        <div class="status-pill" id="status-pill">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-label">OFFLINE</span>
+        </div>
+
+        <select id="header-target-select" class="active-tag-select" title="Target ESL">
+          <option value="">(No tags saved)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" data-view="view-studio">01 STUDIO & PLUGINS</button>
+    <button class="tab-btn" data-view="view-scanner">02 CAMERA SCANNER</button>
+    <button class="tab-btn" data-view="view-tags">03 SAVED TAGS (<span id="tab-tag-count">0</span>/9)</button>
+    <button class="tab-btn" data-view="view-device">04 DEVICE & WIFI</button>
+  </nav>
+
+  <main>
+    <section id="view-studio" class="view-panel active">
+      <div class="banner" id="studio-target-banner">
+        <div>
+          TARGET: <b id="studio-tag-name">No Tag Selected</b> — <span id="studio-tag-specs" style="color:var(--text-muted);">Scan or select a tag</span>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-quick-switch-tags">SWITCH TAG</button>
+      </div>
+
+      <div class="plugin-bar" id="plugin-selector-bar"></div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title" id="plugin-title">GITHUB STATS</div>
+              <div class="card-subtitle" id="plugin-subtitle">API stats formatted for ESL display</div>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-plugin-fetch">FETCH & RENDER</button>
+          </div>
+
+          <div id="plugin-form-container"></div>
+
+          <div style="border-top: 1px solid var(--card-border); margin-top: 16px; padding-top: 14px;">
+            <div class="form-label">ESL HARDWARE OPTIONS</div>
+            <div style="display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-invert">
+                <span>Invert display</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="opt-dither" checked>
+                <span>Floyd-Steinberg dithering</span>
+              </label>
+            </div>
+
+            <div class="input-row">
+              <div class="form-group" style="flex:1;">
+                <label class="form-label" for="select-target-page">Image Page</label>
+                <select id="select-target-page" class="input-select">
+                  <option value="0">Page 0</option>
+                  <option value="1" selected>Page 1 (Default)</option>
+                  <option value="2">Page 2</option>
+                  <option value="3">Page 3</option>
+                  <option value="4">Page 4</option>
+                  <option value="5">Page 5</option>
+                  <option value="6">Page 6</option>
+                  <option value="7">Page 7</option>
+                </select>
+              </div>
+
+              <div class="form-group" style="flex:1;">
+                <label class="form-label" for="select-color-accent">Palette Accent</label>
+                <select id="select-color-accent" class="input-select">
+                  <option value="auto">Auto</option>
+                  <option value="mono">Monochrome</option>
+                  <option value="red">Red</option>
+                  <option value="yellow">Yellow</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">ESL LIVE PREVIEW</div>
+            <div style="display: flex; gap: 6px;">
+              <button class="btn btn-secondary btn-sm" id="btn-zoom-toggle">ZOOM: 1X</button>
+              <button class="btn btn-secondary btn-sm" id="btn-download-preview">PNG</button>
+            </div>
+          </div>
+
+          <div class="preview-container">
+            <div class="esl-frame" id="esl-frame">
+              <canvas id="esl-canvas" class="esl-canvas" width="296" height="152"></canvas>
+            </div>
+
+            <div class="preview-specs" id="preview-specs">
+              <div class="spec-item">DIM: <span class="spec-val" id="spec-dim">296 × 152</span></div>
+              <div class="spec-item">PALETTE: <span class="spec-val" id="spec-pal">4-Color</span></div>
+              <div class="spec-item">WIRE SIZE: <span class="spec-val" id="spec-size">0 B</span></div>
+              <div class="spec-item">PROTOCOL: <span class="spec-val" id="spec-proto">PP16</span></div>
+            </div>
+          </div>
+
+          <div style="margin-top: 16px;">
+            <button class="btn btn-primary btn-full" id="btn-send-esl" style="font-size: 13px; height: 42px;">
+              TRANSMIT TO ESL OVER INFRARED →
+            </button>
+          </div>
+
+          <div class="transmit-hud" id="transmit-hud">
+            <div class="hud-row">
+              <span id="hud-status">TRANSMITTING OVER IR...</span>
+              <span id="hud-percent">0%</span>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="hud-progress-fill"></div>
+            </div>
+            <div class="hud-row" style="margin-top: 6px;">
+              <span style="color:var(--text-muted);">Align Cardputer IR emitter with tag</span>
+              <button class="btn btn-danger btn-sm" id="btn-cancel-tx">CANCEL</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-scanner" class="view-panel">
+      <div class="banner" id="https-camera-warning" style="display: none; border-color: #854d0e; color: #fde047;">
+        <span><b>HTTPS Required:</b> Browsers require HTTPS for camera access. Open this WebUI on GitHub Pages and connect via Web Bluetooth.</span>
+      </div>
+
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">CAMERA BARCODE SCANNER</div>
+            <div class="card-subtitle">Align Pricer Code 128 barcode</div>
+          </div>
+
+          <div class="scanner-box" id="scanner-box">
+            <video id="scanner-video" playsinline muted></video>
+            <div class="viewfinder-overlay">
+              <div class="reticle">
+                <div class="scan-laser"></div>
+                <div class="reticle-corner-bl"></div>
+                <div class="reticle-corner-br"></div>
+              </div>
+              <div style="margin-top: 14px; font-family: monospace; font-size: 11px; background: rgba(0,0,0,0.7); padding: 2px 8px; border-radius: 2px;">
+                ALIGN CODE 128 BARCODE
+              </div>
+            </div>
+          </div>
+
+          <div class="scanner-controls">
+            <button class="btn btn-secondary btn-sm" id="btn-toggle-cam">START CAMERA</button>
+            <button class="btn btn-secondary btn-sm" id="btn-switch-cam">SWITCH CAMERA</button>
+            <button class="btn btn-secondary btn-sm" id="btn-toggle-torch">TORCH OFF</button>
+            <label class="btn btn-secondary btn-sm" style="cursor: pointer;">
+              UPLOAD IMAGE
+              <input type="file" id="file-cam-upload" accept="image/*" style="display: none;">
+            </label>
+          </div>
+
+          <div style="margin-top: 16px; border-top: 1px solid var(--card-border); padding-top: 12px;">
+            <div class="form-label">MANUAL BARCODE ENTRY</div>
+            <div class="input-row">
+              <input type="text" id="input-manual-barcode" class="input-text" placeholder="e.g. G4591371776312423" maxlength="17" style="font-family: monospace;">
+              <button class="btn btn-secondary" id="btn-manual-parse">VALIDATE</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">TAG PROFILE DETECTION</div>
+            <div class="card-subtitle" id="scan-status-badge">WAITING FOR SCAN</div>
+          </div>
+
+          <div id="scan-result-card" style="display: none;">
+            <div class="form-group">
+              <label class="form-label">FRIENDLY NAME</label>
+              <input type="text" id="input-save-name" class="input-text" maxlength="24" placeholder="e.g. Desk GitHub">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">BARCODE & PLID</label>
+              <div style="background: #000000; border: 1px solid var(--card-border); padding: 8px 12px; border-radius: var(--border-radius); font-family: monospace; font-size: 12px; line-height: 1.6;">
+                <div>BARCODE: <b id="res-barcode" style="color: #ffffff;">-</b></div>
+                <div>PLID (HEX): <b id="res-plid" style="color: var(--accent-green);">-</b></div>
+                <div>TYPE CODE: <span id="res-type">-</span></div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">HARDWARE PROFILE</label>
+              <div style="background: #000000; border: 1px solid var(--card-border); padding: 8px 12px; border-radius: var(--border-radius); font-family: monospace; font-size: 12px; line-height: 1.6;">
+                <div>MODEL: <b id="res-model" style="color:#ffffff;">-</b></div>
+                <div>RESOLUTION: <span id="res-dim">-</span></div>
+                <div>PALETTE: <span id="res-color">-</span></div>
+                <div>MODE: <span id="res-mode">-</span></div>
+              </div>
+            </div>
+
+            <div id="unknown-override-box" style="display: none; border-top: 1px solid var(--card-border); padding-top: 12px; margin-top: 12px;">
+              <div class="form-label" style="color: var(--accent-amber);">UNKNOWN MODEL — CUSTOM PROFILE</div>
+              <div class="input-row">
+                <div class="form-group" style="flex:1;">
+                  <label class="form-label">Width</label>
+                  <input type="number" id="input-custom-w" class="input-text" value="296">
+                </div>
+                <div class="form-group" style="flex:1;">
+                  <label class="form-label">Height</label>
+                  <input type="number" id="input-custom-h" class="input-text" value="152">
+                </div>
+                <div class="form-group" style="flex:1;">
+                  <label class="form-label">Color</label>
+                  <select id="select-custom-c" class="input-select">
+                    <option value="0">Mono</option>
+                    <option value="1">Red</option>
+                    <option value="2">Yellow</option>
+                    <option value="3" selected>4-Color</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top: 20px; display: flex; gap: 8px;">
+              <button class="btn btn-primary btn-full" id="btn-save-to-cardputer" style="height: 40px;">
+                SAVE TAG TO CARDPUTER NVS
+              </button>
+              <button class="btn btn-secondary" id="btn-test-blink">BLINK LED</button>
+            </div>
+          </div>
+
+          <div id="scan-empty-prompt" style="padding: 40px 16px; text-align: center; color: var(--text-muted);">
+            Align an ESL barcode with the camera or input a 17-digit code above.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-tags" class="view-panel">
+      <div class="card-header" style="margin-bottom: 16px;">
+        <div>
+          <div class="card-title">CARDPUTER SAVED TARGETS</div>
+          <div class="card-subtitle">Stored in Cardputer NVS (up to 9 slots)</div>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="btn-refresh-tags">REFRESH</button>
+      </div>
+
+      <div class="tag-grid" id="saved-tags-grid"></div>
+    </section>
+
+    <section id="view-device" class="view-panel">
+      <div class="grid-2col">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">CARDPUTER WI-FI STATION</div>
+            <div class="card-subtitle">Optional local network connection</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">SSID</label>
+            <input type="text" id="wifi-ssid" class="input-text" placeholder="Network SSID">
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">PASSWORD</label>
+            <input type="password" id="wifi-pass" class="input-text" placeholder="••••••••">
+          </div>
+
+          <button class="btn btn-primary btn-full" id="btn-save-wifi">
+            SAVE & CONNECT
+          </button>
+
+          <div style="margin-top: 16px; border-top: 1px solid var(--card-border); padding-top: 12px; font-family: monospace; font-size: 11px; color: var(--text-muted); line-height: 1.6;">
+            <div>SOFT-AP: <span id="info-ap-ip" style="color: #ffffff;">192.168.4.1</span></div>
+            <div>STATUS: <span id="info-wifi-status">Active</span></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">MICROSD IMAGE LIBRARY</div>
+            <div class="card-subtitle">Path: /tagtinker/images</div>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label">UPLOAD PNG IMAGE</label>
+            <div class="input-row">
+              <input type="file" id="file-sd-upload" accept="image/png" class="input-text" style="padding: 4px;">
+              <button class="btn btn-secondary" id="btn-upload-sd">UPLOAD</button>
+            </div>
+          </div>
+
+          <div class="form-label" style="margin-top: 14px;">STORED IMAGES</div>
+          <div id="sd-images-list" style="max-height: 200px; overflow-y: auto; background: #000000; border: 1px solid var(--card-border); border-radius: var(--border-radius); padding: 8px; font-family: monospace; font-size: 11px;">
+            (Checking storage...)
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>TAGTINKER ADV // CARDPUTER ESL</div>
+    <div><a href="https://github.com/furrtek/PrecIR" target="_blank" rel="noreferrer">PRECIR</a></div>
+  </footer>
+
+  <script src="zxing.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
