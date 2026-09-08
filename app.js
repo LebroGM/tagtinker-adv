@@ -273,6 +273,11 @@
         if (typeof d.progress === 'number') state.progress = d.progress;
         updateStatusIndicator();
         updateTxHud();
+      } else if (msg.event === 'artLoaded') {
+        state.status = 'loaded';
+        state.progress = 0;
+        updateStatusIndicator();
+        updateTxHud();
       } else if (msg.event === 'artStarted') {
         state.status = 'sending';
         state.progress = 0;
@@ -306,14 +311,21 @@
       await new Promise(r => setTimeout(r, 60));
 
       const chunkSize = 240;
-      for (let offset = 0; offset < encoded.bytes.length; offset += chunkSize) {
-        const slice = encoded.bytes.subarray(offset, Math.min(encoded.bytes.length, offset + chunkSize));
+      const totalBytes = encoded.bytes.length;
+      for (let offset = 0; offset < totalBytes; offset += chunkSize) {
+        const slice = encoded.bytes.subarray(offset, Math.min(totalBytes, offset + chunkSize));
         let binary = '';
         for (let i = 0; i < slice.length; i++) binary += String.fromCharCode(slice[i]);
         const b64 = btoa(binary);
 
         const chunkCmd = JSON.stringify({ cmd: 'artChunk', data: b64 });
         await this.sendLine(chunkCmd);
+
+        const currentProg = Math.min(99, Math.round(((offset + slice.length) / totalBytes) * 100));
+        state.progress = currentProg;
+        updateTxHud();
+        updateStatusIndicator();
+
         await new Promise(r => setTimeout(r, 20));
       }
 
@@ -665,9 +677,18 @@
     const dot = document.getElementById('header-status-dot');
     const txt = document.getElementById('header-status-text');
 
-    if (state.status === 'sending') {
+    if (state.status === 'uploading') {
+      dot.className = 'status-dot busy';
+      txt.textContent = `UPLOADING ${state.progress}%`;
+    } else if (state.status === 'loaded') {
+      dot.className = 'status-dot online';
+      txt.textContent = 'READY ON CARDPUTER';
+    } else if (state.status === 'sending') {
       dot.className = 'status-dot busy';
       txt.textContent = `SENDING ${state.progress}%`;
+    } else if (state.status === 'sent') {
+      dot.className = 'status-dot online';
+      txt.textContent = 'SENT TO ESL';
     } else if (state.status === 'error') {
       dot.className = 'status-dot error';
       txt.textContent = 'TX ERROR';
@@ -687,28 +708,38 @@
     const percent = document.getElementById('hud-percent');
     const statusText = document.getElementById('hud-status');
 
-    if (state.status === 'sending') {
+    if (state.status === 'uploading') {
+      hud.classList.add('active');
+      statusText.textContent = 'PUSHING TO CARDPUTER…';
+      percent.textContent = `${state.progress}%`;
+      fill.style.width = `${state.progress}%`;
+      sendBtn.disabled = true;
+      sendBtn.textContent = `UPLOADING (${state.progress}%)…`;
+    } else if (state.status === 'loaded') {
+      hud.classList.add('active');
+      statusText.textContent = 'LOADED ON CARDPUTER! PRESS ENTER ON DEVICE';
+      percent.textContent = 'READY';
+      fill.style.width = '100%';
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<span>⚡</span> SEND TO ESL (OR ENTER ON CARDPUTER)';
+    } else if (state.status === 'sending') {
       hud.classList.add('active');
       statusText.textContent = 'TRANSMITTING OVER INFRARED…';
       percent.textContent = `${state.progress}%`;
       fill.style.width = `${state.progress}%`;
       sendBtn.disabled = true;
       sendBtn.textContent = `SENDING (${state.progress}%)…`;
+    } else if (state.status === 'sent') {
+      hud.classList.add('active');
+      statusText.textContent = 'SENT TO ESL! PRESS ENTER TO REPEAT';
+      percent.textContent = '100%';
+      fill.style.width = '100%';
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<span>🔁</span> REPEAT SEND (OR ENTER ON CARDPUTER)';
     } else {
-      if (hud.classList.contains('active') && state.status === 'sent') {
-        statusText.textContent = 'TRANSMISSION COMPLETE!';
-        percent.textContent = '100%';
-        fill.style.width = '100%';
-        setTimeout(() => {
-          hud.classList.remove('active');
-          sendBtn.disabled = false;
-          sendBtn.innerHTML = '<span>⚡</span> PUSH TO ESL (BLE)';
-        }, 2000);
-      } else {
-        hud.classList.remove('active');
-        sendBtn.disabled = false;
-        sendBtn.innerHTML = '<span>⚡</span> PUSH TO ESL (BLE)';
-      }
+      hud.classList.remove('active');
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<span>📥</span> PUSH TO CARDPUTER';
     }
   }
 
@@ -890,6 +921,11 @@
       const img = new Image();
       img.onload = () => {
         state.studioImage = img;
+        if (state.status === 'loaded' || state.status === 'sent') {
+          state.status = 'idle';
+          updateStatusIndicator();
+          updateTxHud();
+        }
         renderStudioImage();
       };
       img.src = e.target.result;
@@ -1212,10 +1248,27 @@
         alert('Please connect to Cardputer or select a saved tag first.');
         return;
       }
+
+      if (state.status === 'loaded' || state.status === 'sent') {
+        state.status = 'sending';
+        state.progress = 0;
+        updateStatusIndicator();
+        updateTxHud();
+        try {
+          await Transport.sendLine('{"cmd":"transmit"}');
+        } catch (err) {
+          state.status = 'error';
+          updateStatusIndicator();
+          updateTxHud();
+          alert('Transmission trigger failed: ' + err.message);
+        }
+        return;
+      }
+
       const canvas = document.getElementById('esl-canvas');
       const bitstream = exportEslBitstream(canvas, active);
 
-      state.status = 'sending';
+      state.status = 'uploading';
       state.progress = 0;
       updateStatusIndicator();
       updateTxHud();
@@ -1226,13 +1279,18 @@
         state.status = 'error';
         updateStatusIndicator();
         updateTxHud();
-        alert('Transmission failed: ' + err.message);
+        alert('Upload failed: ' + err.message);
       }
     });
 
     // Tag selector change
     document.getElementById('header-target-select').addEventListener('change', (e) => {
       state.activeTagId = e.target.value;
+      if (state.status === 'loaded' || state.status === 'sent') {
+        state.status = 'idle';
+        updateStatusIndicator();
+        updateTxHud();
+      }
       renderTagSelector();
       renderSavedTags();
     });
