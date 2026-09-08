@@ -65,16 +65,14 @@
     }
   }
 
-  // Application State
   const state = {
     transportType: 'ble',
     status: 'idle',
     progress: 0,
     tags: [],
     activeTagId: null,
-    viewMode: 'view-image', // 'view-image' | 'view-plugins' | 'view-tags' | 'view-connect'
+    viewMode: 'view-image',
 
-    // Studio Image Settings
     studioImage: null,
     studioFit: 'cover',
     studioDither: 'floyd',
@@ -83,11 +81,10 @@
     studioInvert: false,
     studioColorPlane: true,
     studioPage: 1,
+    speed: 'reliable',
 
-    // Active Plugin
     activePlugin: 'github',
 
-    // Scanner
     scannerActive: false,
     scannerStream: null,
     scannerTimer: null,
@@ -96,7 +93,6 @@
     pendingScannedTag: null
   };
 
-  // Unified Hardware Transport (Nordic UART Service BLE, Web Serial, HTTP)
   const Transport = {
     type: 'ble',
     bleDevice: null,
@@ -109,6 +105,7 @@
     connected: false,
     deviceName: '',
     buffer: '',
+    pendingReply: null,
 
     NUS_SERVICE: '6e400001-b5a3-f393-e0a9-e50e24dcca9e',
     NUS_RX: '6e400002-b5a3-f393-e0a9-e50e24dcca9e',
@@ -226,16 +223,33 @@
       const bytes = enc.encode(str);
 
       if (this.type === 'ble' && this.bleRx) {
-        const MTU = 100;
+        const MTU = 20;
         for (let i = 0; i < bytes.length; i += MTU) {
           const slice = bytes.slice(i, i + MTU);
-          await this.bleRx.writeValueWithoutResponse(slice);
-          await new Promise(r => setTimeout(r, 8));
+          await this.bleRx.writeValueWithResponse(slice);
         }
       } else if (this.type === 'serial' && this.serialPort && this.serialPort.writable) {
         const writer = this.serialPort.writable.getWriter();
         await writer.write(bytes);
         writer.releaseLock();
+      } else {
+        throw new Error('Device disconnected.');
+      }
+    },
+
+    async request(command, event) {
+      if (this.pendingReply) throw new Error('Another upload request is pending.');
+      let timer;
+      const reply = new Promise((resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Device did not acknowledge the upload.')), 10000);
+        this.pendingReply = { event, resolve, reject };
+      });
+      try {
+        const [, data] = await Promise.all([this.sendLine(JSON.stringify(command)), reply]);
+        return data;
+      } finally {
+        clearTimeout(timer);
+        this.pendingReply = null;
       }
     },
 
@@ -257,6 +271,14 @@
     },
 
     handleMessage(msg) {
+      if (msg.data && (msg.data.speed === 'fast' || msg.data.speed === 'reliable')) {
+        state.speed = msg.data.speed;
+        document.getElementById('transfer-speed').value = state.speed;
+      }
+      if (this.pendingReply) {
+        if (msg.event === this.pendingReply.event) this.pendingReply.resolve(msg.data);
+        if (msg.event === 'error') this.pendingReply.reject(new Error(msg.message || 'Upload rejected.'));
+      }
       if (msg.event === 'state' && msg.data) {
         state.status = msg.data.status || 'idle';
         state.progress = typeof msg.data.progress === 'number' ? msg.data.progress : 0;
@@ -300,15 +322,15 @@
       const totalBits = profile ? (profile.width * profile.height * (isColorTag ? 2 : 1)) : (rawBitstream.length * 8);
       const encoded = encodeEslArtwork(rawBitstream, totalBits);
 
-      const startCmd = JSON.stringify({
+      const startCmd = {
         cmd: 'startArt',
         id: tagId,
         page: parseInt(page, 10),
         len: encoded.bytes.length,
         comp: encoded.compression
-      });
-      await this.sendLine(startCmd);
-      await new Promise(r => setTimeout(r, 60));
+      };
+      const ready = await this.request(startCmd, 'artReady');
+      if (ready.len !== encoded.bytes.length) throw new Error('Artwork size was not accepted.');
 
       const chunkSize = 240;
       const totalBytes = encoded.bytes.length;
@@ -318,18 +340,20 @@
         for (let i = 0; i < slice.length; i++) binary += String.fromCharCode(slice[i]);
         const b64 = btoa(binary);
 
-        const chunkCmd = JSON.stringify({ cmd: 'artChunk', data: b64 });
-        await this.sendLine(chunkCmd);
+        const ack = await this.request({ cmd: 'artChunk', offset, data: b64 }, 'chunkAck');
+        if (ack.received !== offset + slice.length || ack.expected !== totalBytes) {
+          throw new Error('Artwork upload lost a chunk. Restart the upload.');
+        }
 
         const currentProg = Math.min(99, Math.round(((offset + slice.length) / totalBytes) * 100));
         state.progress = currentProg;
         updateTxHud();
         updateStatusIndicator();
 
-        await new Promise(r => setTimeout(r, 20));
+
       }
 
-      await this.sendLine('{"cmd":"finishArt"}');
+      await this.request({ cmd: 'finishArt' }, 'artLoaded');
     },
 
     updateUi() {
@@ -364,7 +388,6 @@
     }
   };
 
-  // 1-Bit Floyd-Steinberg Dithering with Color Plane Isolation
   function ditherFloydSteinberg(ctx, width, height, opts = {}) {
     const imgData = ctx.getImageData(0, 0, width, height);
     const d = imgData.data;
@@ -372,7 +395,6 @@
     const contrastFactor = (259 * (opts.contrast + 255)) / (255 * (259 - opts.contrast));
     const isColorTag = opts.isColorTag || false;
 
-    // Buffer for error diffusion
     const lum = new Float32Array(width * height);
     const colorMask = new Uint8Array(width * height); // 1 = Red/Yellow accent
 
@@ -381,12 +403,10 @@
       let g = d[i * 4 + 1];
       let b = d[i * 4 + 2];
 
-      // Contrast
       r = Math.min(255, Math.max(0, contrastFactor * (r - 128) + 128));
       g = Math.min(255, Math.max(0, contrastFactor * (g - 128) + 128));
       b = Math.min(255, Math.max(0, contrastFactor * (b - 128) + 128));
 
-      // Color accent check for multi-color ESLs
       if (isColorTag && opts.colorPlane) {
         const max = Math.max(r, g, b);
         const min = Math.min(r, g, b);
@@ -412,7 +432,6 @@
         }
       }
     } else {
-      // Floyd-Steinberg error diffusion
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
           const idx = y * width + x;
@@ -442,7 +461,6 @@
     ctx.putImageData(imgData, 0, 0);
   }
 
-  // Prepares bitstream for ESL wireless transmission
   function exportEslBitstream(canvas, profile) {
     const wireWidth = profile.width;
     const wireHeight = profile.height;
@@ -528,7 +546,6 @@
     return width * 2 - 1;
   }
 
-  // Encodes ESL bitstream using RLE compression (identical to firmware ImageCodec)
   function encodeEslArtwork(rawBytes, totalBits) {
     function bitAt(bytes, idx) {
       return (bytes[idx >> 3] & (0x80 >> (idx & 7))) !== 0;
@@ -552,14 +569,13 @@
         runLength = 1;
       }
     }
-    if (runLength > 1) {
-      compressedBits += runCodeBits(runLength);
-    }
+    compressedBits += runCodeBits(runLength);
 
     const useCompression = (compressedBits < totalBits) || (totalBits > 65535 * 8);
     const finalBits = useCompression ? compressedBits : totalBits;
     const paddedBits = Math.ceil(finalBits / 160) * 160;
     const paddedBytes = paddedBits / 8;
+    if (paddedBytes > 65520) throw new Error('Image is too detailed for one transfer. Reduce dithering or simplify the artwork.');
     const out = new Uint8Array(paddedBytes);
 
     let bitPos = 0;
@@ -593,9 +609,7 @@
           runLength = 1;
         }
       }
-      if (runLength > 1) {
-        appendRun(runLength);
-      }
+      appendRun(runLength);
     } else {
       out.set(rawBytes.subarray(0, Math.ceil(totalBits / 8)));
     }
@@ -607,12 +621,10 @@
     };
   }
 
-  // ESL Barcode Validator & PLID Derivation
   function parseBarcode(barcode) {
     if (!barcode) return { ok: false, error: 'Empty code' };
     barcode = barcode.trim();
 
-    // Check if user entered an 8-char hex PLID directly
     if (/^[0-9A-Fa-f]{8}$/.test(barcode)) {
       const plid = barcode.toUpperCase();
       return {
@@ -630,7 +642,6 @@
       };
     }
 
-    // Extract 17-char pattern if barcode has extra chars
     const match = barcode.match(/[A-Za-z0-9]4\d{15}/);
     if (match) barcode = match[0];
 
@@ -688,7 +699,7 @@
       txt.textContent = `SENDING ${state.progress}%`;
     } else if (state.status === 'sent') {
       dot.className = 'status-dot online';
-      txt.textContent = 'SENT TO ESL';
+      txt.textContent = 'TRANSMITTED';
     } else if (state.status === 'error') {
       dot.className = 'status-dot error';
       txt.textContent = 'TX ERROR';
@@ -702,6 +713,8 @@
   }
 
   function updateTxHud() {
+    document.getElementById('transfer-speed').disabled =
+      state.status === 'sending' || state.status === 'uploading';
     const hud = document.getElementById('transmit-hud');
     const sendBtn = document.getElementById('btn-send-esl');
     const fill = document.getElementById('hud-progress-fill');
@@ -717,7 +730,7 @@
       sendBtn.textContent = `UPLOADING (${state.progress}%)…`;
     } else if (state.status === 'loaded') {
       hud.classList.add('active');
-      statusText.textContent = 'LOADED ON CARDPUTER! PRESS ENTER ON DEVICE';
+      statusText.textContent = 'READY — PRESS ENTER ON CARDPUTER';
       percent.textContent = 'READY';
       fill.style.width = '100%';
       sendBtn.disabled = false;
@@ -731,7 +744,7 @@
       sendBtn.textContent = `SENDING (${state.progress}%)…`;
     } else if (state.status === 'sent') {
       hud.classList.add('active');
-      statusText.textContent = 'SENT TO ESL! PRESS ENTER TO REPEAT';
+      statusText.textContent = 'TRANSMITTED — CHECK TAG DISPLAY';
       percent.textContent = '100%';
       fill.style.width = '100%';
       sendBtn.disabled = false;
@@ -846,7 +859,6 @@
     }
   }
 
-  // Direct Image Studio Rendering
   function renderStudioImage() {
     const canvas = document.getElementById('esl-canvas');
     const ctx = canvas.getContext('2d');
@@ -858,7 +870,6 @@
     ctx.fillRect(0, 0, w, h);
 
     if (!state.studioImage) {
-      // Default placeholder graphic
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, w, h);
 
@@ -913,7 +924,6 @@
     });
   }
 
-  // Load Custom Image from File
   function loadCustomImageFile(file) {
     if (!file || !file.type.startsWith('image/')) return;
     const reader = new FileReader();
@@ -933,7 +943,6 @@
     reader.readAsDataURL(file);
   }
 
-  // Plugins Renderer
   function renderPluginCanvas() {
     const canvas = document.getElementById('esl-canvas');
     const ctx = canvas.getContext('2d');
@@ -974,7 +983,6 @@
     ctx.fillStyle = '#888888';
     ctx.fillText(`REPOS: ${data.public_repos}   FOLLOWERS: ${data.followers}`, 14, 46);
 
-    // Accent line
     if (active && active.color !== 0) {
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(14, 54, w - 28, 2);
@@ -1025,7 +1033,6 @@
     }
   }
 
-  // Camera & Barcode Scanner Engine
   async function startCamera() {
     if (state.scannerActive) return;
     const video = document.getElementById('scanner-video');
@@ -1058,7 +1065,6 @@
       toggleBtn.innerHTML = '<span>⏹️</span> STOP CAMERA';
       state.scannerActive = true;
 
-      // Check native BarcodeDetector
       if ('BarcodeDetector' in window) {
         try {
           state.scannerDetector = new BarcodeDetector({
@@ -1069,7 +1075,6 @@
         }
       }
 
-      // Check ZXing fallback
       if (!state.scannerDetector && typeof ZXing !== 'undefined') {
         state.scannerZxing = new ZXing.BrowserMultiFormatReader();
       }
@@ -1129,7 +1134,6 @@
     img.src = URL.createObjectURL(file);
     await img.decode();
 
-    // 1. Try native BarcodeDetector
     if ('BarcodeDetector' in window) {
       try {
         const detector = new BarcodeDetector({
@@ -1143,7 +1147,6 @@
       } catch (e) {}
     }
 
-    // 2. Try ZXing
     if (typeof ZXing !== 'undefined') {
       try {
         const reader = new ZXing.BrowserMultiFormatReader();
@@ -1166,7 +1169,6 @@
       return;
     }
 
-    // Feedback
     try {
       if (navigator.vibrate) navigator.vibrate(60);
       const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1230,9 +1232,21 @@
     })[m]);
   }
 
-  // Setup Event Listeners
   function setupEvents() {
-    // Header Connect Pill
+    document.getElementById('transfer-speed').addEventListener('change', async (event) => {
+      const select = event.target;
+      const requested = select.value;
+      select.disabled = true;
+      try {
+        if (!Transport.isConnected()) throw new Error('Connect the Cardputer first.');
+        await Transport.request({ cmd: 'setSpeed', speed: requested }, 'speedChanged');
+      } catch (error) {
+        select.value = state.speed;
+        alert(error.message);
+      } finally {
+        select.disabled = state.status === 'sending' || state.status === 'uploading';
+      }
+    });
     document.getElementById('btn-header-connect').addEventListener('click', () => {
       if (Transport.isConnected()) {
         Transport.disconnect();
@@ -1241,7 +1255,6 @@
       }
     });
 
-    // Main Push Action
     document.getElementById('btn-send-esl').addEventListener('click', async () => {
       const active = getActiveTag();
       if (!active) {
@@ -1283,7 +1296,6 @@
       }
     });
 
-    // Tag selector change
     document.getElementById('header-target-select').addEventListener('change', (e) => {
       state.activeTagId = e.target.value;
       if (state.status === 'loaded' || state.status === 'sent') {
@@ -1295,24 +1307,20 @@
       renderSavedTags();
     });
 
-    // Quick Blink button
     document.getElementById('btn-quick-blink').addEventListener('click', async () => {
       const active = getActiveTag();
       if (!active) return;
       await Transport.sendLine(JSON.stringify({ cmd: 'blink', id: active.id }));
     });
 
-    // Sync Tags button
     document.getElementById('btn-refresh-tags').addEventListener('click', async () => {
       await Transport.sendLine('{"cmd":"getState"}');
     });
 
-    // Tab Navigation
     document.querySelectorAll('.tab-btn').forEach(btn => {
       btn.addEventListener('click', () => switchTab(btn.dataset.view));
     });
 
-    // Image Studio: Dropzone & File Pick
     const dropzone = document.getElementById('studio-dropzone');
     const fileInput = document.getElementById('file-studio-input');
 
@@ -1332,7 +1340,6 @@
       if (e.dataTransfer.files.length) loadCustomImageFile(e.dataTransfer.files[0]);
     });
 
-    // Clipboard Paste Image
     window.addEventListener('paste', (e) => {
       const items = e.clipboardData?.items;
       if (!items) return;
@@ -1345,7 +1352,6 @@
       }
     });
 
-    // Image Studio: Fit Mode
     document.querySelectorAll('#group-fit-mode .pill-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#group-fit-mode .pill-opt').forEach(b => b.classList.remove('active'));
@@ -1355,7 +1361,6 @@
       });
     });
 
-    // Image Studio: Dither Algo
     document.querySelectorAll('#group-dither-algo .pill-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#group-dither-algo .pill-opt').forEach(b => b.classList.remove('active'));
@@ -1365,7 +1370,6 @@
       });
     });
 
-    // Image Studio: Contrast
     const sliderContrast = document.getElementById('slider-contrast');
     sliderContrast.addEventListener('input', (e) => {
       state.studioContrast = parseInt(e.target.value, 10);
@@ -1373,7 +1377,6 @@
       renderStudioImage();
     });
 
-    // Image Studio: Threshold
     const sliderThreshold = document.getElementById('slider-threshold');
     sliderThreshold.addEventListener('input', (e) => {
       state.studioThreshold = parseInt(e.target.value, 10);
@@ -1381,7 +1384,6 @@
       renderStudioImage();
     });
 
-    // Image Studio: Invert & Color Plane
     document.getElementById('chk-invert').addEventListener('change', (e) => {
       state.studioInvert = e.target.checked;
       renderStudioImage();
@@ -1391,7 +1393,6 @@
       renderStudioImage();
     });
 
-    // Image Studio: Destination Page
     document.querySelectorAll('#group-target-page .pill-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#group-target-page .pill-opt').forEach(b => b.classList.remove('active'));
@@ -1400,7 +1401,6 @@
       });
     });
 
-    // Plugins Tab Selection
     document.querySelectorAll('#group-plugin-select .pill-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#group-plugin-select .pill-opt').forEach(b => b.classList.remove('active'));
@@ -1415,7 +1415,6 @@
       renderPluginCanvas();
     });
 
-    // Camera Scanner Buttons
     document.getElementById('btn-toggle-cam').addEventListener('click', () => {
       if (state.scannerActive) stopCamera();
       else startCamera();
@@ -1429,7 +1428,6 @@
 
     document.getElementById('btn-save-scanned').addEventListener('click', savePendingTag);
 
-    // Manual Tag Add
     document.getElementById('btn-manual-save').addEventListener('click', async () => {
       const code = document.getElementById('manual-code-input').value.trim();
       const name = document.getElementById('manual-name-input').value.trim() || 'Custom Tag';
@@ -1450,7 +1448,6 @@
       alert(`Tag "${name}" added!`);
     });
 
-    // Transport Selection
     document.querySelectorAll('#group-transport .pill-opt').forEach(btn => {
       btn.addEventListener('click', () => {
         document.querySelectorAll('#group-transport .pill-opt').forEach(b => b.classList.remove('active'));
@@ -1528,14 +1525,12 @@
     }
   }
 
-  // Initial Boot
   function boot() {
     setupEvents();
     renderPluginForm();
     renderTagSelector();
     renderStudioImage();
 
-    // Auto-check Web Bluetooth availability
     if (navigator.bluetooth) {
       console.log('Web Bluetooth is supported.');
     }

@@ -205,8 +205,6 @@
       background: var(--card-hover);
       border-color: var(--card-border-hover);
     }
-
-    /* Screen Bezel & Canvas */
     .screen-stage {
       background: #050505;
       border: 1px solid var(--card-border);
@@ -239,8 +237,6 @@
       image-rendering: crisp-edges;
       background-color: #ffffff;
     }
-
-    /* Transmission HUD overlay */
     .transmit-hud {
       position: absolute;
       inset: 0;
@@ -319,8 +315,6 @@
       cursor: not-allowed;
       transform: none;
     }
-
-    /* Segmented Tab Bar */
     .tab-bar {
       display: flex;
       background: #090909;
@@ -353,8 +347,6 @@
       background: #181818;
       color: #ffffff;
     }
-
-    /* View Panels */
     .view-panel {
       display: none;
       flex-direction: column;
@@ -364,8 +356,6 @@
     .view-panel.active {
       display: flex;
     }
-
-    /* Generic Card */
     .card {
       background: var(--card-bg);
       border: 1px solid var(--card-border);
@@ -392,8 +382,6 @@
       color: var(--text-muted);
       margin-top: -8px;
     }
-
-    /* Form Controls */
     .form-group {
       display: flex;
       flex-direction: column;
@@ -490,8 +478,6 @@
       padding: 0 10px;
       font-size: 11px;
     }
-
-    /* Dropzone */
     .dropzone {
       border: 1px dashed var(--card-border-hover);
       border-radius: var(--radius);
@@ -527,8 +513,6 @@
       font-family: var(--font-mono);
       color: var(--text-muted);
     }
-
-    /* Segmented pill group */
     .pill-group {
       display: flex;
       background: #000000;
@@ -557,8 +541,6 @@
       background: #222222;
       color: #ffffff;
     }
-
-    /* Slider */
     .range-wrap {
       display: flex;
       align-items: center;
@@ -590,8 +572,6 @@
       text-align: right;
       color: var(--text-muted);
     }
-
-    /* Camera Scanner Viewfinder */
     .scanner-wrap {
       position: relative;
       width: 100%;
@@ -636,8 +616,6 @@
       0% { transform: translateY(0); }
       100% { transform: translateY(136px); }
     }
-
-    /* Tag List Items */
     .tag-item {
       display: flex;
       align-items: center;
@@ -679,8 +657,6 @@
       align-items: center;
       gap: 6px;
     }
-
-    /* Modal Sheet */
     .modal-sheet {
       position: fixed;
       inset: 0;
@@ -731,8 +707,6 @@
   </style>
 </head>
 <body>
-
-  <!-- Top Sticky Header -->
   <header>
     <div class="top-bar">
       <div class="brand">
@@ -746,7 +720,6 @@
   </header>
 
   <main>
-    <!-- Active Target Hero Bar -->
     <div class="tag-hero-bar">
       <div class="tag-select-wrapper">
         <select class="tag-select" id="header-target-select">
@@ -758,14 +731,10 @@
         <span>💡</span> BLINK
       </button>
     </div>
-
-    <!-- Live ESL Screen Canvas -->
     <div class="screen-stage">
       <div class="screen-bezel">
         <canvas id="esl-canvas" width="296" height="152"></canvas>
       </div>
-
-      <!-- Transmission HUD -->
       <div class="transmit-hud" id="transmit-hud">
         <div class="hud-label" id="hud-status">TRANSMITTING OVER INFRARED…</div>
         <div class="hud-progress-bg">
@@ -774,13 +743,9 @@
         <div style="font-family: var(--font-mono); font-size: 11px; color: #888888;" id="hud-percent">0%</div>
       </div>
     </div>
-
-    <!-- Primary Action CTA -->
     <button class="btn-push" id="btn-send-esl">
       <span>📥</span> PUSH TO CARDPUTER
     </button>
-
-    <!-- Navigation Tabs -->
     <div class="tab-bar">
       <button class="tab-btn active" data-view="view-image">
         <span>🖼️</span> IMAGE PUSH
@@ -795,8 +760,6 @@
         <span>⚙️</span> CONNECT
       </button>
     </div>
-
-    <!-- TAB 1: IMAGE PUSH (Direct Image Studio) -->
     <section id="view-image" class="view-panel active">
       <div class="card">
         <div class="card-title">PUSH IMAGE TO ESL</div>
@@ -858,6 +821,14 @@
           </label>
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="transfer-speed">TRANSMISSION MODE</label>
+          <select id="transfer-speed" class="form-input">
+            <option value="reliable">Reliable</option>
+            <option value="fast">Fast</option>
+          </select>
+          <div class="card-subtitle">Fast shortens image transmission. Use Reliable if a tag misses an update.</div>
+        </div>
         <div class="form-group" style="margin-top: 4px;">
           <div class="form-label">DESTINATION PAGE</div>
           <div class="pill-group" id="group-target-page">
@@ -867,8 +838,6 @@
         </div>
       </div>
     </section>
-
-    <!-- TAB 2: PLUGINS -->
     <section id="view-plugins" class="view-panel">
       <div class="card">
         <div class="card-title">METRIC PLUGINS</div>
@@ -881,7 +850,6 @@
         </div>
 
         <div id="plugin-form-slot" style="display: flex; flex-direction: column; gap: 12px; margin-top: 4px;">
-          <!-- Dynamically filled by app.js -->
         </div>
 
         <button class="btn btn-primary" id="btn-plugin-render" style="margin-top: 4px;">
@@ -889,10 +857,7 @@
         </button>
       </div>
     </section>
-
-    <!-- TAB 3: TAGS & BARCODE SCANNER -->
     <section id="view-tags" class="view-panel">
-      <!-- Barcode Scanner Card -->
       <div class="card">
         <div class="card-title">
           <span>ADD TAG VIA BARCODE</span>
@@ -919,8 +884,6 @@
             <span>📁</span> SCAN PHOTO
           </button>
         </div>
-
-        <!-- Scanned Result Card -->
         <div id="scan-result-box" style="display: none; background: #000000; border: 1px solid #333333; border-radius: var(--radius-sm); padding: 12px; gap: 8px; flex-direction: column;">
           <div style="display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px;">
             <span style="color: var(--text-muted);">CODE:</span>
@@ -943,8 +906,6 @@
             </div>
           </div>
         </div>
-
-        <!-- Manual Add Fallback -->
         <details style="margin-top: 4px;">
           <summary style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted); cursor: pointer;">
             Or enter Barcode / Hex PLID manually ▾
@@ -972,8 +933,6 @@
           </div>
         </details>
       </div>
-
-      <!-- Saved Tags List -->
       <div class="card">
         <div class="card-title">
           <span>SAVED TAGS (CARDPUTER NVS)</span>
@@ -986,8 +945,6 @@
         </div>
       </div>
     </section>
-
-    <!-- TAB 4: CONNECT & SETTINGS -->
     <section id="view-connect" class="view-panel">
       <div class="card">
         <div class="card-title">WIRELESS & WIRED LINK</div>
@@ -1026,10 +983,9 @@
 
   <footer>
     <div>TAGTINKER ADV // CARDPUTER ESL</div>
-    <div id="footer-build">v2.1.0</div>
   </footer>
 
-  <script src="zxing.js"></script>
+  <script src="vendor/zxing.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
