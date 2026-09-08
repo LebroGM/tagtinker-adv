@@ -13,7 +13,7 @@ Live deployment: [https://i12bp8.github.io/tagtinker-adv/](https://i12bp8.github
 
 - **ESL Barcode Scanner & Hardware Profiling**
   - Instant camera decoding using native `BarcodeDetector` API with fast `ZXing-JS` fallback.
-  - Automatic hardware profiling and PLID calculation for Pricer SmartTAG HD / DotMatrix / Segment displays.
+  - Automatic hardware profiling and PLID calculation for SmartTag HD / DotMatrix / Segment displays.
   - Device tag management with NVS sync and in-place renaming.
 
 - **Dynamic Artwork Generator & Floyd-Steinberg Dithering**

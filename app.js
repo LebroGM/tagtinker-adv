@@ -42,7 +42,13 @@
     { typeCode: 1626, width: 296, height: 152, kind: 'graphic', color: 3, name: 'SmartTag Color 2.6', page: 1 },
     { typeCode: 1627, width: 296, height: 128, kind: 'graphic', color: 1, name: 'SmartTag HD L Red', page: 0 },
     { typeCode: 1628, width: 296, height: 128, kind: 'graphic', color: 1, name: 'SmartTag HD L Red', page: 0 },
-    { typeCode: 1639, width: 152, height: 152, kind: 'graphic', color: 1, name: 'SmartTag HD S Red', page: 0 }
+    { typeCode: 1639, width: 152, height: 152, kind: 'graphic', color: 1, name: 'SmartTag HD S Red', page: 0 },
+    { typeCode: 3145, width: 400, height: 300, kind: 'graphic', color: 0, name: 'SmartTag HD110', page: 0 },
+    { typeCode: 3547, width: 648, height: 480, kind: 'graphic', color: 1, name: 'SmartTag HD150 Red', page: 0 },
+    { typeCode: 6275, width: 296, height: 128, kind: 'graphic', color: 0, name: 'SmartTag HD L', page: 0 },
+    { typeCode: 3220, width: 152, height: 152, kind: 'graphic', color: 0, name: 'SmartTag HD S', page: 0 },
+    { typeCode: 3227, width: 152, height: 152, kind: 'graphic', color: 0, name: 'SmartTag HD S', page: 0 },
+    { typeCode: 3229, width: 152, height: 152, kind: 'graphic', color: 0, name: 'SmartTag HD S', page: 0 }
   ];
 
   function getProfile(typeCode) {
