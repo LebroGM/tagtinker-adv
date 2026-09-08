@@ -253,7 +253,7 @@
     handleMessage(msg) {
       if (msg.event === 'state' && msg.data) {
         state.status = msg.data.status || 'idle';
-        state.progress = msg.data.progress || 0;
+        state.progress = typeof msg.data.progress === 'number' ? msg.data.progress : 0;
         if (Array.isArray(msg.data.tags)) {
           state.tags = msg.data.tags;
           renderTagSelector();
@@ -261,33 +261,47 @@
         }
         updateStatusIndicator();
         updateTxHud();
-      } else if (msg.event === 'progress' && msg.data) {
-        state.status = msg.data.status || state.status;
-        state.progress = msg.data.progress || 0;
+      } else if (msg.event === 'progress' || msg.event === 'status') {
+        const d = msg.data || msg;
+        if (d.status) state.status = d.status;
+        if (typeof d.progress === 'number') state.progress = d.progress;
         updateStatusIndicator();
         updateTxHud();
-      } else if (msg.event === 'status') {
-        state.status = msg.status || 'idle';
+      } else if (msg.event === 'artStarted') {
+        state.status = 'sending';
+        state.progress = 0;
+        updateStatusIndicator();
+        updateTxHud();
+      } else if (msg.event === 'cancelled') {
+        state.status = 'cancelled';
         updateStatusIndicator();
         updateTxHud();
       } else if (msg.event === 'error') {
+        state.status = 'error';
+        updateStatusIndicator();
+        updateTxHud();
         alert('Device Error: ' + (msg.message || 'Unknown'));
       }
     },
 
-    async sendArtwork(tagId, page, bitstream) {
+    async sendArtwork(tagId, page, rawBitstream, profile) {
+      const isColorTag = profile && profile.color !== 0;
+      const totalBits = profile ? (profile.width * profile.height * (isColorTag ? 2 : 1)) : (rawBitstream.length * 8);
+      const encoded = encodeEslArtwork(rawBitstream, totalBits);
+
       const startCmd = JSON.stringify({
         cmd: 'startArt',
         id: tagId,
         page: parseInt(page, 10),
-        len: bitstream.length
+        len: encoded.bytes.length,
+        comp: encoded.compression
       });
       await this.sendLine(startCmd);
       await new Promise(r => setTimeout(r, 60));
 
       const chunkSize = 240;
-      for (let offset = 0; offset < bitstream.length; offset += chunkSize) {
-        const slice = bitstream.subarray(offset, Math.min(bitstream.length, offset + chunkSize));
+      for (let offset = 0; offset < encoded.bytes.length; offset += chunkSize) {
+        const slice = encoded.bytes.subarray(offset, Math.min(encoded.bytes.length, offset + chunkSize));
         let binary = '';
         for (let i = 0; i < slice.length; i++) binary += String.fromCharCode(slice[i]);
         const b64 = btoa(binary);
@@ -488,6 +502,91 @@
       if (r > 140 && g > 120 && b < 80) return colorMode === 3 ? 3 : 2; // Yellow
     }
     return lum > 128 ? 1 : 0;
+  }
+
+  function runCodeBits(runLength) {
+    let width = 0;
+    for (let v = runLength; v !== 0; v >>>= 1) width++;
+    return width * 2 - 1;
+  }
+
+  // Encodes ESL bitstream using RLE compression (identical to firmware ImageCodec)
+  function encodeEslArtwork(rawBytes, totalBits) {
+    function bitAt(bytes, idx) {
+      return (bytes[idx >> 3] & (0x80 >> (idx & 7))) !== 0;
+    }
+
+    if (totalBits === 0) {
+      return { bytes: new Uint8Array(0), compression: 0, totalBits: 0 };
+    }
+
+    let runPixel = bitAt(rawBytes, 0);
+    let runLength = 1;
+    let compressedBits = 1;
+
+    for (let i = 1; i < totalBits; i++) {
+      const px = bitAt(rawBytes, i);
+      if (px === runPixel) {
+        runLength++;
+      } else {
+        compressedBits += runCodeBits(runLength);
+        runPixel = px;
+        runLength = 1;
+      }
+    }
+    if (runLength > 1) {
+      compressedBits += runCodeBits(runLength);
+    }
+
+    const useCompression = (compressedBits < totalBits) || (totalBits > 65535 * 8);
+    const finalBits = useCompression ? compressedBits : totalBits;
+    const paddedBits = Math.ceil(finalBits / 160) * 160;
+    const paddedBytes = paddedBits / 8;
+    const out = new Uint8Array(paddedBytes);
+
+    let bitPos = 0;
+    function appendBit(v) {
+      if (v) {
+        out[bitPos >> 3] |= (0x80 >> (bitPos & 7));
+      }
+      bitPos++;
+    }
+
+    function appendRun(len) {
+      let bits = 0;
+      for (let v = len; v !== 0; v >>>= 1) bits++;
+      for (let z = 1; z < bits; z++) appendBit(false);
+      for (let b = bits; b > 0; b--) {
+        appendBit((len & (1 << (b - 1))) !== 0);
+      }
+    }
+
+    if (useCompression) {
+      runPixel = bitAt(rawBytes, 0);
+      appendBit(runPixel);
+      runLength = 1;
+      for (let i = 1; i < totalBits; i++) {
+        const px = bitAt(rawBytes, i);
+        if (px === runPixel) {
+          runLength++;
+        } else {
+          appendRun(runLength);
+          runPixel = px;
+          runLength = 1;
+        }
+      }
+      if (runLength > 1) {
+        appendRun(runLength);
+      }
+    } else {
+      out.set(rawBytes.subarray(0, Math.ceil(totalBits / 8)));
+    }
+
+    return {
+      bytes: out,
+      compression: useCompression ? 2 : 0,
+      totalBits: totalBits
+    };
   }
 
   // ESL Barcode Validator & PLID Derivation
@@ -1116,7 +1215,7 @@
       updateTxHud();
 
       try {
-        await Transport.sendArtwork(active.id, state.studioPage, bitstream);
+        await Transport.sendArtwork(active.id, state.studioPage, bitstream, active);
       } catch (err) {
         state.status = 'error';
         updateStatusIndicator();
