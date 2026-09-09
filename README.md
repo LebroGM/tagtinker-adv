@@ -37,6 +37,8 @@ The Cardputer sends the artwork directly to the tag through its built-in infrare
 
 ## Supported tags
 
+https://www.furrtek.org/?a=esl read this documentation from Furrtek to get to understand which tags are vulnerable and why.
+
 TagTinker ADV supports infrared electronic shelf labels with compatible PP4 or PP16 receivers. The following red-accent models have been used successfully for text and images:
 
 | Model | Resolution | Colors |
