@@ -147,6 +147,10 @@ python3 scripts/build_web.py --check
 
 Use TagTinker ADV with tags you own or have permission to operate. Do not modify retail displays or other people's equipment without authorization.
 
+## Credits for research
+
+https://github.com/furrtek/PrecIR is the base that makes this whole project possible!
+
 ## License
 
 Licensed under the **GNU General Public License v3.0 only** (GPL-3.0-only). See [LICENSE](LICENSE).
