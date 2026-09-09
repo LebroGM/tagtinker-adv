@@ -16,6 +16,7 @@
 </p>
 
 <img alt="Demo Image"  src="/preview.jpg">
+
 ## Overview
 
 TagTinker ADV turns the Cardputer ADV into a handheld infrared shelf-label editor. Type on the built-in keyboard, choose an image from microSD, or prepare artwork in the browser and transfer it over Bluetooth or USB.
